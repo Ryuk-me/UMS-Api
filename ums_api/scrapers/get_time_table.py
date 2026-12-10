@@ -58,9 +58,6 @@ async def get_time_table_details(cookie):
     try:
         html = await make_request(cookie)
         soup = BeautifulSoup(html, "lxml")
-        file = open("rohit_time.html", "w")
-        file.write(html)
-        file.close()
         tables = soup.select("td > table")
 
         legends = {

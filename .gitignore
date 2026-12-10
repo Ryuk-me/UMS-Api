@@ -17,3 +17,13 @@ start.bat
 .pytest_cache
 .python-version
 .vscode
+# login store (ciphertext, but still private)
+*.db
+*.db-wal
+*.db-shm
+
+# poetry
+.venv/
+
+# Claude Code local settings
+.claude/

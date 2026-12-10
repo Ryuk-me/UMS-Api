@@ -1,0 +1,22 @@
+name: Feature request
+description: A UMS page or feature you'd like the API and SDK to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it do?
+      description: Which UMS page or data, and what you'd use it for.
+    validations:
+      required: true
+  - type: textarea
+    id: page
+    attributes:
+      label: Where is it in UMS?
+      description: The menu path or page name (no screenshots with personal data).
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I can see this page on my UMS account and could help test or build it

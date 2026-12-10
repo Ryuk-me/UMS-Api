@@ -1,0 +1,52 @@
+name: Bug report
+description: An endpoint or SDK method returns an error or wrong data
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Don't paste your password, cookie, token, registration number or any personal data.**
+        Security problems go to the [security policy](https://github.com/Ryuk-me/UMS-Api/security/policy) instead.
+  - type: input
+    id: where
+    attributes:
+      label: Which endpoint or SDK method?
+      placeholder: "/api/v1/user/attendance, or UMS.attendance()"
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How are you using it?
+      options: [Python SDK, Web API (ums-api), Docker]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The error message or traceback, or what's wrong in the data. Remove personal details.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: since
+    attributes:
+      label: Since when?
+      description: If it used to work, roughly when it stopped. UMS changes its pages without notice.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Output of `python -c \"import ums_api; print(ums_api.__version__)\"`, or the commit"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed passwords, cookies, tokens and personal data from everything above
+          required: true

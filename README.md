@@ -13,63 +13,137 @@
 </p>
 
 <p align="center">
-    An Unoffical API for LPU's UMS.
+    An unofficial API and Python SDK for LPU's UMS.
 </p>
 
 > **DISCLAIMER: THIS REPO IS FOR EDUCATION PURPOSE ONLY. PLEASE DO NOT MISUSE IT.**
+
+> [!NOTE]
+> **Maintenance status (December 2026)**
+>
+> My access to UMS is now limited, so I can't test most features against real data. The
+> latest update repairs the parts I can still reach: logging in to UMS (which now sits
+> behind Cloudflare), the UMS dashboard and the placement portal.
+>
+> The other endpoints use the same login and retry fixes, but I couldn't check that what
+> they return is still correct, and they may break whenever UMS changes a page. If one fails
+> for you, please open an issue with the error, or send a pull request. Current students are
+> in the best position to fix them.
 
 
 
 ## Installation
 
+UMS sits behind Cloudflare, so every way of using this needs a
+[FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) instance to log in:
+
 ```sh
-
-# Clone the repo
-$ git clone https://github.com/Ryuk-me/UMS-Api
-
-# Go to the repository
-$ cd UMS-Api
-
-# Install virtualenv
-$ pip install virtualenv
-
-# Create Virtual Env
-$ py -3 -m venv venv
-
-# Activate Virtual Env [Windows]
-$ .\venv\Scripts\activate
-
-# Activate Virtual Env [Linux]
-$ source venv/bin/activate
-
-# Install Dependencies
-$ pip install -r requirements.txt
-
-# Setting Up ENV
-> Rename .env.example to .env and fill the required details.
-
-# Start server
-$ uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
-
-# To Run Test Case
-$ pytest .\tests\test.py
-
-# Access
-$ http://localhost:${PORT}/docs
-
-# Using Docker
-$ docker-compose build
-
-# Setting Up ENV
-> Rename .env.example to .env.docker and fill the required details.
-
-# Start
-$ docker-compose --env-file ./.env.docker up
-
-# Access
-$ http://localhost:${PORT}/docs
-
+$ docker run -d -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
 ```
+
+It solves the Cloudflare challenge only; your password goes straight to UMS. Point
+`FLARESOLVERR_URL` at it if it isn't on `http://localhost:8191/v1`.
+
+### Use it as a Python SDK
+
+```sh
+$ pip install "ums-api @ git+https://github.com/Ryuk-me/UMS-Api"
+```
+
+```python
+import asyncio
+from ums_api import UMS, UMSError, close
+
+async def main():
+    ums = UMS("12345678", "password")
+    try:
+        me = await ums.me()
+        attendance, exams = await asyncio.gather(ums.attendance(), ums.exams())
+    except UMSError as e:  # wrong password, UMS down, nothing found...
+        print(e.status_code, e.detail)
+    finally:
+        await close()  # once, when your app shuts down
+
+asyncio.run(main())
+```
+
+More scripts (attendance planner, CGPA report, timetable, JSON export, a multi-student bot
+backend) are in [examples/](examples/).
+
+The client logs in on first use and again whenever UMS drops the session. UMS allows one
+session per account, so it never runs two logins for the same student at once. Calls you
+make concurrently are queued per student. Other methods: `messages`, `syllabus`,
+`authorities`, `assignments`, `pending_assignments`, `cgpa`, `marks`, `timetable`,
+`makeup_classes`, `announcements`, `hostel`, `leave_slip`, `drives`, `placement_home` and
+`placement_drives`. The SDK keeps its login state in memory and writes nothing to disk.
+
+### Run the web API
+
+```sh
+$ pip install "ums-api[api] @ git+https://github.com/Ryuk-me/UMS-Api"
+
+# required: encrypts the tokens handed to clients and the login store the workers share
+$ export SESSION_STORE_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+
+$ ums-api --workers 4          # takes every uvicorn option; serves on PORT (8009)
+$ open http://localhost:8009/docs   # with DOCS_ENABLED=true
+```
+
+Workers share logins through a SQLite file (`SESSION_DB_PATH`). For workers on several
+hosts, install the `redis` extra (`ums-api[api,redis]`) and set `REDIS_URL`. All settings
+are in [.env.example](.env.example).
+
+### Docker
+
+```sh
+# Rename .env.example to .env.docker, fill it in, and set SESSION_STORE_KEY
+$ docker compose --env-file ./.env.docker up --build
+# with Redis instead of SQLite: add --profile redis and REDIS_URL=redis://redis:6379/0
+```
+
+### Development
+
+```sh
+$ git clone https://github.com/Ryuk-me/UMS-Api && cd UMS-Api
+$ poetry install --all-extras        # core + api + redis extras + dev tools
+$ cp .env.example .env               # fill in REG_NO / PASSWORD for the live tests
+$ poetry run ums-api --reload
+$ poetry run pytest tests/test_isolation.py   # offline
+$ poetry run pytest tests/test.py             # live, against real UMS
+```
+
+---
+
+## Endpoints
+
+Every route is a `POST` that takes `reg_no`, `password` and the `cookie` token from login
+(the login routes need only `reg_no` and `password`). Each response includes the latest
+token as `cookie`; send that one next time. The SDK column is the matching `UMS` method.
+
+| Endpoint | SDK method | Checked in Dec 2026 |
+|---|---|---|
+| `/api/v1/user/login` | `login()` | ✅ |
+| `/api/v1/user/me` | `me()` | ✅ |
+| `/api/v1/user/messages` | `messages()` | not verified |
+| `/api/v1/user/syllabus` | `syllabus()` | not verified |
+| `/api/v1/user/authorities` | `authorities()` | not verified |
+| `/api/v1/user/attendance` | `attendance()` | not verified |
+| `/api/v1/user/assignments` | `assignments()` | not verified |
+| `/api/v1/user/pending_assignments` | `pending_assignments()` | not verified |
+| `/api/v1/user/exams` | `exams()` | not verified |
+| `/api/v1/user/cgpa` | `cgpa()` | not verified |
+| `/api/v1/user/marks` | `marks()` | not verified |
+| `/api/v1/timetable/classes` | `timetable()` | not verified |
+| `/api/v1/timetable/makeup` | `makeup_classes()` | not verified |
+| `/api/v1/timetable/today` | none | removed by UMS, returns `410` |
+| `/api/v1/annoucements/` | `announcements()` | not verified |
+| `/api/v1/hostel/` | `hostel()` | not verified |
+| `/api/v1/hostel/leave_slip` | `leave_slip()` | not verified |
+| `/api/v1/misc/drives` | `drives()` | not verified |
+| `/api/v1/misc/search_user` (`GET`) | none | not verified |
+| `/api/v1/placement/login` | used automatically | ✅ |
+| `/api/v1/placement/` | `placement_home()` | ✅ |
+| `/api/v1/placement/drives` | `placement_drives()` | ✅ |
 
 ---
 
@@ -82,7 +156,7 @@ $ http://localhost:${PORT}/docs
 
   - **Endpoint :** `/api/v1/user/login`
   - **Method :** `POST`
-  - **Description :** `Returns UMS Home authenticated cookie.`
+  - **Description :** `Returns an encrypted session token. It works only with the same reg_no and password; the raw UMS cookie never leaves the server.`
 
 
 **Request Body**
@@ -95,7 +169,7 @@ $ http://localhost:${PORT}/docs
 **Response**
 ```json
 {
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>
@@ -109,7 +183,7 @@ $ http://localhost:${PORT}/docs
 
   - **Endpoint :** `/api/v1/placement/login`
   - **Method :** `POST`
-  - **Description :** `Returns UMS Placement Portal authenticated cookie.`
+  - **Description :** `Returns an encrypted placement session token (same rules as the UMS login token).`
 
 
 **Request Body**
@@ -122,7 +196,7 @@ $ http://localhost:${PORT}/docs
 **Response**
 ```json
 {
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>
@@ -134,7 +208,7 @@ $ http://localhost:${PORT}/docs
 
   - **Endpoint :** `/api/v1/user/me`
   - **Method :** `POST`
-  - **Description :** `Retrive current user details.`
+  - **Description :** `Retrieve current user details.`
 
 
 **Request Body**
@@ -144,7 +218,7 @@ $ http://localhost:${PORT}/docs
   "password": "string",
   "cookie" : "string",
 }
-// If cookie is not valid new cookie will be generated from the provided reg_no and password and new cookie will be sent back in response. 
+// "cookie" is the token from /login. If its session has expired, the API logs in again with reg_no and password and returns a new token: always keep the latest one.
 ```
 **Response**
 ```json
@@ -159,7 +233,7 @@ $ http://localhost:${PORT}/docs
     "phone": "9090909090:1",
     "agg_attendance": "69",
     "roll_number": "RP12614B60",
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>
@@ -171,7 +245,7 @@ $ http://localhost:${PORT}/docs
 
 <br/>  
 
-  - **Endpoint :** `api/v1/misc/search_user?id=Bhupendra Jogi`
+  - **Endpoint :** `/api/v1/misc/search_user?id=Bhupendra Jogi`
   - **Method :** `GET`
   - **Description :** `Search people on LPU live.`
 
@@ -238,6 +312,14 @@ $ http://localhost:${PORT}/docs
 > Replace {annoucemet_id} with the announcement-id
 
 Example : https://ums.lpu.in/mobile/frmDisplayAnnouncement.aspx?aid=123309&tbl=Online
+
+---
+
+## Contributing
+
+Fixes for broken endpoints are very welcome, especially from anyone who can see the pages
+they cover. Start with the [contributing guide](CONTRIBUTING.md). Report security problems
+privately as described in the [security policy](SECURITY.md).
 
 ---
 

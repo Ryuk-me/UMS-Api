@@ -3,3 +3,11 @@ venv
 __pycache__
 .env
 .pytest_cache
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+.git
+.claude
+.venv

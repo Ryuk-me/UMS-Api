@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    services:
+      redis: # throwaway: the Redis tests flush it
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pipx install poetry==2.4.1
+      - run: poetry install --all-extras --no-interaction
+      # offline only: the live tests in tests/test.py need a real UMS account
+      - run: poetry run pytest tests/test_isolation.py -q
+        env:
+          REDIS_TEST_URL: redis://localhost:6379/0
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pipx install poetry==2.4.1
+      - run: poetry check --lock && poetry build
+      # the SDK must install and import without the api extra
+      - run: |
+          python -m venv /tmp/sdk
+          /tmp/sdk/bin/pip install dist/*.whl
+          /tmp/sdk/bin/python -c "import sys, ums_api; assert 'fastapi' not in sys.modules"

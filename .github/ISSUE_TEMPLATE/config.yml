@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Ryuk-me/UMS-Api/security/advisories/new
+    about: Privately, please. Never in a public issue.

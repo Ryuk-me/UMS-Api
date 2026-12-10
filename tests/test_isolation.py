@@ -268,10 +268,21 @@ def test_secrets_never_in_repr():
         settings.SESSION_STORE_KEY = original
 
 
+def _use_store(env):
+    """In a worker process: point it at the test's store. Settings were already built from
+    the environment (and any .env) when this module was imported, so set them directly."""
+    from ums_api import session_store as store
+
+    settings.SESSION_STORE_KEY = SecretStr(env["SESSION_STORE_KEY"])
+    settings.SESSION_DB_PATH = env["SESSION_DB_PATH"]
+    settings.REDIS_URL = SecretStr(env["REDIS_URL"]) if env["REDIS_URL"] else None
+    store._backend = None
+    return store
+
+
 def _hold_login_lock(env):
     """Runs in a separate process: holds A's login lock briefly, returns when it held it."""
-    os.environ.update(env)
-    from ums_api import session_store as store  # imported fresh in this process
+    store = _use_store(env)
 
     async def main():
         async with store.login_lock("A"):
@@ -297,8 +308,7 @@ def test_login_lock_spans_processes(store, tmp_path):
 
 def _hold_call_slot(env):
     """Runs in a separate process: holds one of A's UMS call slots briefly."""
-    os.environ.update(env)
-    from ums_api import session_store as store
+    store = _use_store(env)
 
     async def main():
         async with store.call_slot("A"):

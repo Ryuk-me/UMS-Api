@@ -13,10 +13,22 @@
 </p>
 
 <p align="center">
-    An Unoffical API for LPU's UMS.
+    An unofficial API and Python SDK for LPU's UMS.
 </p>
 
 > **DISCLAIMER: THIS REPO IS FOR EDUCATION PURPOSE ONLY. PLEASE DO NOT MISUSE IT.**
+
+> [!NOTE]
+> **Maintenance status (December 2026)**
+>
+> My access to UMS is now limited, so I can't test most features against real data. The
+> latest update repairs the parts I can still reach: logging in to UMS (which now sits
+> behind Cloudflare), the UMS dashboard and the placement portal.
+>
+> The other endpoints use the same login and retry fixes, but I couldn't check that what
+> they return is still correct, and they may break whenever UMS changes a page. If one fails
+> for you, please open an issue with the error, or send a pull request. Current students are
+> in the best position to fix them.
 
 
 
@@ -54,6 +66,9 @@ async def main():
 
 asyncio.run(main())
 ```
+
+More scripts (attendance planner, CGPA report, timetable, JSON export, a multi-student bot
+backend) are in [examples/](examples/).
 
 The client logs in on first use and again whenever UMS drops the session. UMS allows one
 session per account, so it never runs two logins for the same student at once. Calls you
@@ -96,6 +111,39 @@ $ poetry run ums-api --reload
 $ poetry run pytest tests/test_isolation.py   # offline
 $ poetry run pytest tests/test.py             # live, against real UMS
 ```
+
+---
+
+## Endpoints
+
+Every route is a `POST` that takes `reg_no`, `password` and the `cookie` token from login
+(the login routes need only `reg_no` and `password`). Each response includes the latest
+token as `cookie`; send that one next time. The SDK column is the matching `UMS` method.
+
+| Endpoint | SDK method | Checked in Dec 2026 |
+|---|---|---|
+| `/api/v1/user/login` | `login()` | ✅ |
+| `/api/v1/user/me` | `me()` | ✅ |
+| `/api/v1/user/messages` | `messages()` | not verified |
+| `/api/v1/user/syllabus` | `syllabus()` | not verified |
+| `/api/v1/user/authorities` | `authorities()` | not verified |
+| `/api/v1/user/attendance` | `attendance()` | not verified |
+| `/api/v1/user/assignments` | `assignments()` | not verified |
+| `/api/v1/user/pending_assignments` | `pending_assignments()` | not verified |
+| `/api/v1/user/exams` | `exams()` | not verified |
+| `/api/v1/user/cgpa` | `cgpa()` | not verified |
+| `/api/v1/user/marks` | `marks()` | not verified |
+| `/api/v1/timetable/classes` | `timetable()` | not verified |
+| `/api/v1/timetable/makeup` | `makeup_classes()` | not verified |
+| `/api/v1/timetable/today` | none | removed by UMS, returns `410` |
+| `/api/v1/annoucements/` | `announcements()` | not verified |
+| `/api/v1/hostel/` | `hostel()` | not verified |
+| `/api/v1/hostel/leave_slip` | `leave_slip()` | not verified |
+| `/api/v1/misc/drives` | `drives()` | not verified |
+| `/api/v1/misc/search_user` (`GET`) | none | not verified |
+| `/api/v1/placement/login` | used automatically | ✅ |
+| `/api/v1/placement/` | `placement_home()` | ✅ |
+| `/api/v1/placement/drives` | `placement_drives()` | ✅ |
 
 ---
 
@@ -160,7 +208,7 @@ $ poetry run pytest tests/test.py             # live, against real UMS
 
   - **Endpoint :** `/api/v1/user/me`
   - **Method :** `POST`
-  - **Description :** `Retrive current user details.`
+  - **Description :** `Retrieve current user details.`
 
 
 **Request Body**
@@ -197,7 +245,7 @@ $ poetry run pytest tests/test.py             # live, against real UMS
 
 <br/>  
 
-  - **Endpoint :** `api/v1/misc/search_user?id=Bhupendra Jogi`
+  - **Endpoint :** `/api/v1/misc/search_user?id=Bhupendra Jogi`
   - **Method :** `GET`
   - **Description :** `Search people on LPU live.`
 
@@ -264,6 +312,14 @@ $ poetry run pytest tests/test.py             # live, against real UMS
 > Replace {annoucemet_id} with the announcement-id
 
 Example : https://ums.lpu.in/mobile/frmDisplayAnnouncement.aspx?aid=123309&tbl=Online
+
+---
+
+## Contributing
+
+Fixes for broken endpoints are very welcome, especially from anyone who can see the pages
+they cover. Start with the [contributing guide](CONTRIBUTING.md). Report security problems
+privately as described in the [security policy](SECURITY.md).
 
 ---
 

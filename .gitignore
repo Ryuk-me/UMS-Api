@@ -24,3 +24,6 @@ start.bat
 
 # poetry
 .venv/
+
+# Claude Code local settings
+.claude/

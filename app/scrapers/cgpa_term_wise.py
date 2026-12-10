@@ -1,5 +1,6 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 import json
 import re
@@ -8,9 +9,9 @@ from app.utilities.clean_str_regex import regex_replace_str
 
 async def get_cgpa_term_wise(cookie):
     url = constant.UMS_CGPA_TERM_WISE_URL
-    headers = constant.USER_AGENT_JSON
+    headers = dict(constant.USER_AGENT_JSON)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.post(url, headers=headers, data=json.dumps({})) as res:
             html = await res.json()
             soup = BeautifulSoup(html["d"], "lxml")
@@ -65,5 +66,4 @@ async def get_cgpa_term_wise(cookie):
                         }
                     )
             soup.decompose()
-            await session.close()
             return CGPA

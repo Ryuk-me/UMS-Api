@@ -1,13 +1,14 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 
 
 async def get_makeup_classes(cookie):
     url = constant.UMS_MAKEUP_CLASSES_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(
             url,
             headers=headers,
@@ -50,5 +51,4 @@ async def get_makeup_classes(cookie):
                 makeup_obj["uid"] = uid
                 makeups["makeup"].append(makeup_obj)
             soup.decompose()
-            await session.close()
             return makeups

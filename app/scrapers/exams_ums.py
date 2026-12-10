@@ -1,13 +1,14 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 
 
 async def get_exams_details(cookie):
     url = constant.UMS_EXAM_SEATING_PLAN_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(url, headers=headers) as res:
             html = await res.text()
             soup = BeautifulSoup(html, "lxml")
@@ -42,5 +43,4 @@ async def get_exams_details(cookie):
                     }
                 )
             soup.decompose()
-            await session.close()
             return exams

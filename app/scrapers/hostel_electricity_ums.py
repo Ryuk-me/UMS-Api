@@ -1,13 +1,14 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 
 
 async def get_electricity_meter(cookie):
     url = constant.UMS_ELECTRICITY_BILL_CHECK_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(
             url,
             headers=headers,
@@ -19,7 +20,6 @@ async def get_electricity_meter(cookie):
                 id=lambda x: x and x.startswith("ctl00_cphHeading_RadGrid1_ctl00__"),
             )
             soup.decompose()
-            await session.close()
             selected_tr = trs[-2]
             tds = selected_tr.find_all("td")
             total_unit = tds[-2].get_text(strip=True)
@@ -31,9 +31,9 @@ async def get_electricity_meter(cookie):
 
 async def get_hosteler_details(cookie):
     url = constant.UMS_HOSTELER_DETAILS_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(
             url,
             headers=headers,
@@ -120,6 +120,5 @@ async def get_hosteler_details(cookie):
                     "final_amnt": obj["final_amnt"],
                 }
             soup.decompose()
-            await session.close()
             profile_details["is_hosteler"] = is_Hosteler
             return profile_details

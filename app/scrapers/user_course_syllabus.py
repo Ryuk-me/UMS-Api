@@ -1,14 +1,15 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 import json
 
 
 async def get_user_syllabus_with_attendance(cookie):
     url = constant.UMS_USER_COURSE_SYLLABUS
-    headers = constant.USER_AGENT_JSON
+    headers = dict(constant.USER_AGENT_JSON)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.post(url, headers=headers, data=json.dumps({})) as res:
             html = await res.json()
             soup = BeautifulSoup(html["d"], "lxml")
@@ -30,5 +31,4 @@ async def get_user_syllabus_with_attendance(cookie):
                     "syllabus": syllabus_href,
                 }
             soup.decompose()
-            await session.close()
             return courses_list

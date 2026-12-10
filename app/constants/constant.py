@@ -14,9 +14,6 @@ UMS_AUTH_STATE_CHECK_URL = (
 UMS_STUDENT_BASIC_INFO_URL = (
     "https://ums.lpu.in/lpuums/StudentDashboard.aspx/GetStudentBasicInformation"
 )
-UMS_STUDENT_PHONE_NUMBER_URL = (
-    "https://ums.lpu.in/lpuums/StudentDashboard.aspx/GetStudentContactNo"
-)
 UMS_STUDENT_TIME_TABLE = "https://ums.lpu.in/LpuUms/Reports/frmStudentTimeTable.aspx"
 
 UMS_MAKEUP_CLASSES_URL = "https://ums.lpu.in/lpuums/frmViewStudentMakeupAdjusment.aspx"
@@ -50,7 +47,6 @@ UMS_CGPA_TERM_WISE_URL = "https://ums.lpu.in/lpuums/StudentDashboard.aspx/TermWi
 UMS_MARKS_TERM_WISE_URL = (
     "https://ums.lpu.in/lpuums/StudentDashboard.aspx/TermWiseMarks"
 )
-UMS_HOME_PAGE_URL = "https://ums.lpu.in/LpuUms/default3.aspx"
 
 UMS_PLACEMENT_DRIVES_URL = (
     "https://ums.lpu.in/lpuums/StudentDashboard.aspx/GetPlacementDrives"
@@ -76,7 +72,8 @@ UMS_PLACEMENT_PORTAL_DRIVE_REGISTRATION = (
     "https://ums.lpu.in/Placements/frmPlacementDriveRegistration.aspx"
 )
 
-UMS_PLACEMENT_LOGIN = "https://ums.lpu.in/Placements/"
+# UMS menu "Placement Portal": SSO redirect from a UMS session into /Placements/
+UMS_PLACEMENT_SSO_URL = "https://ums.lpu.in/lpuums/frmPlacementHome.aspx"
 
 #########################################################
 #                                                       #
@@ -84,16 +81,20 @@ UMS_PLACEMENT_LOGIN = "https://ums.lpu.in/Placements/"
 #                                                       #
 #########################################################
 
+# Must match FlareSolverr's browser: cf_clearance only works with the User-Agent it was
+# issued to. login_ums.solve_cloudflare re-syncs these dicts if FlareSolverr's UA changes.
+UMS_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
+
 USER_AGENT_ONLY = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.106 Safari/537.36"
+    "User-Agent": UMS_USER_AGENT
 }
 
 USER_AGENT_FORM_URL_ENCODED = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.106 Safari/537.36",
-    "Content-Type ": "application/x-www-form-urlencoded",
+    "User-Agent": UMS_USER_AGENT,
+    "Content-Type": "application/x-www-form-urlencoded",
 }
 
 USER_AGENT_JSON = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.106 Safari/537.36",
+    "User-Agent": UMS_USER_AGENT,
     "Content-Type": "application/json",
 }

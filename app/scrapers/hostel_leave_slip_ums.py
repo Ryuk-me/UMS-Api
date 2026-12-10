@@ -1,13 +1,14 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 
 
 async def get_hostel_leave_slip(cookie):
     url = constant.UMS_HOSTEL_LEAVE_SLIP_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(
             url,
             headers=headers,
@@ -69,7 +70,6 @@ async def get_hostel_leave_slip(cookie):
                 .find("span", id="ctl00_cphHeading_lblroomno")
                 .get_text(strip=True)
             )
-            await session.close()
             soup.decompose()
             return {
                 "lovely": lovely,

@@ -82,7 +82,7 @@ $ http://localhost:${PORT}/docs
 
   - **Endpoint :** `/api/v1/user/login`
   - **Method :** `POST`
-  - **Description :** `Returns UMS Home authenticated cookie.`
+  - **Description :** `Returns an encrypted session token. It works only with the same reg_no and password; the raw UMS cookie never leaves the server.`
 
 
 **Request Body**
@@ -95,7 +95,7 @@ $ http://localhost:${PORT}/docs
 **Response**
 ```json
 {
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>
@@ -109,7 +109,7 @@ $ http://localhost:${PORT}/docs
 
   - **Endpoint :** `/api/v1/placement/login`
   - **Method :** `POST`
-  - **Description :** `Returns UMS Placement Portal authenticated cookie.`
+  - **Description :** `Returns an encrypted placement session token (same rules as the UMS login token).`
 
 
 **Request Body**
@@ -122,7 +122,7 @@ $ http://localhost:${PORT}/docs
 **Response**
 ```json
 {
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>
@@ -144,7 +144,7 @@ $ http://localhost:${PORT}/docs
   "password": "string",
   "cookie" : "string",
 }
-// If cookie is not valid new cookie will be generated from the provided reg_no and password and new cookie will be sent back in response. 
+// "cookie" is the token from /login. If its session has expired, the API logs in again with reg_no and password and returns a new token: always keep the latest one.
 ```
 **Response**
 ```json
@@ -159,7 +159,7 @@ $ http://localhost:${PORT}/docs
     "phone": "9090909090:1",
     "agg_attendance": "69",
     "roll_number": "RP12614B60",
-    "cookie": "ASP.NET_SessionId=abcdeflol"
+    "cookie": "gAAAAABn...encrypted-token"
 }
 ```
 </details>

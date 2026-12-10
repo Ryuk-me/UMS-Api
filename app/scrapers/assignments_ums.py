@@ -1,5 +1,6 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 from requests.utils import requote_uri
 import re
@@ -8,9 +9,9 @@ from app.utilities.clean_str_regex import regex_replace_str
 
 async def get_all_assignments_and_marks(cookie):
     url = constant.UMS_ASSIGMENTS_MARKS_URL
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(url, headers=headers) as res:
             html = await res.text()
             soup = BeautifulSoup(html, "lxml")
@@ -23,9 +24,9 @@ async def get_all_assignments_and_marks(cookie):
                 "ctl00$cphHeading$Button1": "View All",
             }
             soup.decompose()
-            headers = constant.USER_AGENT_FORM_URL_ENCODED
+            headers = dict(constant.USER_AGENT_FORM_URL_ENCODED)  # copy: a Cookie set on the shared dict leaks across users
             headers["Cookie"] = cookie
-            async with aiohttp.ClientSession() as session:
+            async with ums_client.session() as session:
                 async with session.post(url, headers=headers, data=payload) as res:
                     assignments = {"theory": [], "practical": []}
                     html = await res.text()
@@ -36,7 +37,6 @@ async def get_all_assignments_and_marks(cookie):
                         ).find("tbody")
                     except AttributeError:
                         soup.decompose()
-                        await session.close()
                         return assignments
                     trs = assigment_table.find_all(
                         "tr",
@@ -106,7 +106,6 @@ async def get_all_assignments_and_marks(cookie):
                         ).find("tbody")
                     except AttributeError:
                         soup.decompose()
-                        await session.close()
                         return assignments
                     trs = practical_table.find_all(
                         "tr",
@@ -171,5 +170,4 @@ async def get_all_assignments_and_marks(cookie):
                             }
                         )
                     soup.decompose()
-                    await session.close()
                     return assignments

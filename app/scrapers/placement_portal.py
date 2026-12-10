@@ -1,5 +1,6 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 import requests
 from app.utilities.clean_str_regex import regex_replace_str
@@ -7,9 +8,9 @@ from app.utilities.clean_str_regex import regex_replace_str
 
 async def get_home_page_details(cookie: str):
     url = constant.UMS_PLACEMENT_PORTAL_HOME_PAGE
-    header = constant.USER_AGENT_ONLY
+    header = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     header["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(
             url,
             headers=header,
@@ -18,6 +19,9 @@ async def get_home_page_details(cookie: str):
             soup = BeautifulSoup(html, "lxml")
             #! Important Div
             divs = soup.select("div.placement_ums_new_div.form_header")
+
+            def section(title):  # UMS reorders these sections, so find them by heading
+                return next(d for d in divs if title in d.get_text())
 
             #! User Basic Details
             profile_section = soup.find("div", id="profile")
@@ -83,7 +87,9 @@ async def get_home_page_details(cookie: str):
 
             #! TPC DETAILS
             user_details["tpc_coordinators"] = []
-            tpc_employee_details = divs[0].next_sibling.find_next("table")
+            tpc_employee_details = section(
+                "Training and Placement"
+            ).next_sibling.find_next("table")
             for tr in tpc_employee_details.find_all("tr")[1:]:
                 tds = tr.find_all("td")
                 mentor_name = regex_replace_str(
@@ -121,6 +127,8 @@ async def get_home_page_details(cookie: str):
                 upcoming_placemnet_drives_trs = upcoming_placemnet_drives.find_all("tr")
                 for tr in upcoming_placemnet_drives_trs[1:]:
                     tds = tr.find_all("td")
+                    if len(tds) < 6:  # "Dear Candidate, At Present..." notice when no drives
+                        continue
                     drive_date = regex_replace_str(tds[0].get_text(strip=True))
                     register_by = regex_replace_str(tds[1].get_text(strip=True))
                     company = regex_replace_str(tds[2].get_text(strip=True))
@@ -153,10 +161,8 @@ async def get_home_page_details(cookie: str):
                     )
             #! Total drives Held
             total_drives_held_data = (
-                divs[4]
-                .next_sibling.next_sibling.next_sibling.next_sibling.next_sibling.find_next(
-                    "table"
-                )
+                section("My Placement Record")
+                .find_next("table")
                 .find("table")
                 .find("table")
             )
@@ -194,15 +200,14 @@ async def get_home_page_details(cookie: str):
                             "drive_date": drive_date,
                         }
                     )
-            await session.close()
             return user_details
 
 
 async def get_placement_drives(cookie):
     url = constant.UMS_PLACEMENT_PORTAL_DRIVE_REGISTRATION
-    headers = constant.USER_AGENT_ONLY
+    headers = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.get(url, headers=headers) as res:
             html = await res.text()
             soup = BeautifulSoup(html, "lxml")
@@ -238,5 +243,4 @@ async def get_placement_drives(cookie):
                             "registered": registered,
                         }
                     )
-                await session.close()
             return drive_details

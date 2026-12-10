@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from app.Config import settings
 from fastapi import Depends, status
 from app.schema import user_schema
-from app.scrapers.ums_home_today_class import get_todays_class_and_attendance
+from app import error_status
 from app.scrapers.get_time_table import get_time_table_details
 from app.scrapers.makeup_ums import get_makeup_classes
 from app import services
@@ -25,7 +25,7 @@ async def time_table_route(
     """
     Return user's time table.
     """
-    res = await get_time_table_details(user.cookie)
+    res = await services.scrape(user, get_time_table_details)
     res["cookie"] = user.cookie
     return res
 
@@ -39,20 +39,15 @@ async def make_up_class_route(
     """
     Return makeup classes.
     """
-    makeup_details = await get_makeup_classes(user.cookie)
+    makeup_details = await services.scrape(user, get_makeup_classes)
     makeup_details["cookie"] = user.cookie
     return makeup_details
 
 
-@router.post("/today", status_code=status.HTTP_200_OK)
-async def get_user_today_time_table_route(
-    user: Annotated[
-        user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
-    ]
-):
+@router.post("/today", status_code=status.HTTP_410_GONE)
+async def get_user_today_time_table_route():
     """
-    Returns today classess with Attendance status.
+    Gone: UMS removed the old home page (default3.aspx) this came from, and requesting it
+    now redirects to the login page, which ends the user's UMS session.
     """
-    res = await get_todays_class_and_attendance(user.cookie)
-    res["cookie"] = user.cookie
-    return res
+    raise error_status.TODAY_TIME_TABLE_GONE

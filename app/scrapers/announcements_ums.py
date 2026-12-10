@@ -1,13 +1,14 @@
 import aiohttp
+from app import ums_client
 from app.constants import constant
 import json
 
 
 async def get_all_annoucements(cookie):
     url = constant.UMS_ANNOUNCEMENT_URL
-    headers = constant.USER_AGENT_JSON
+    headers = dict(constant.USER_AGENT_JSON)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.post(
             url, headers=headers, data=json.dumps({"LoginId": "Reg", "Type": "S"})
         ) as res:
@@ -43,5 +44,4 @@ async def get_all_annoucements(cookie):
                         "category_code": annoucement["categorycode"],
                     }
                 )
-            await session.close()
             return announcement_list

@@ -1,14 +1,15 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 import json
 
 
 async def get_marks_term_wise(cookie):
     url = constant.UMS_MARKS_TERM_WISE_URL
-    headers = constant.USER_AGENT_JSON
+    headers = dict(constant.USER_AGENT_JSON)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.post(url, headers=headers, data=json.dumps({})) as res:
             html = await res.json()
             soup = BeautifulSoup(html["d"], "lxml")
@@ -33,5 +34,4 @@ async def get_marks_term_wise(cookie):
                             {"type": _type, "marks": marks, "weightage": weightage}
                         )
             soup.decompose()
-            await session.close()
             return marks_term_wise

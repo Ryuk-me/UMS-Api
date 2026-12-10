@@ -1,5 +1,6 @@
 from bs4 import BeautifulSoup
 import aiohttp
+from app import ums_client
 from app.constants import constant
 from app.utilities.clean_str_regex import regex_replace_str
 import json
@@ -7,9 +8,9 @@ import json
 
 async def get_user_messages(cookie):
     url = constant.UMS_USER_MESSAGES
-    headers = constant.USER_AGENT_JSON
+    headers = dict(constant.USER_AGENT_JSON)  # copy: a Cookie set on the shared dict leaks across users
     headers["Cookie"] = cookie
-    async with aiohttp.ClientSession() as session:
+    async with ums_client.session() as session:
         async with session.post(url, headers=headers, data=json.dumps({})) as res:
             html = await res.json()
             soup = BeautifulSoup(html["d"], "lxml")
@@ -23,5 +24,4 @@ async def get_user_messages(cookie):
                 my_dict["title"] = title
                 my_dict["message"] = desc
                 msg_list["messages"].append(my_dict)
-            await session.close()
             return msg_list

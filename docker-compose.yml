@@ -17,6 +17,16 @@ services:
       - LPU_LIVE_TOKEN=${LPU_LIVE_TOKEN}
       - REG_NO=${REG_NO}
       - PASSWORD=${PASSWORD}
+      - FLARESOLVERR_URL=http://flaresolverr:8191/v1
+      # required: encrypts the login store shared by the workers below
+      - SESSION_STORE_KEY=${SESSION_STORE_KEY:?set SESSION_STORE_KEY}
+      - SESSION_DB_PATH=/data/ums_sessions.db
+      # optional: `docker compose --profile redis up` and REDIS_URL=redis://redis:6379/0
+      - REDIS_URL=${REDIS_URL:-}
+    volumes:
+      - ums-sessions:/data
+    depends_on:
+      - flaresolverr
     env_file:
       - ./.env.docker
     restart: always
@@ -24,3 +34,18 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers=4
     ports:
       - ${PORT}:${PORT}
+
+  flaresolverr:
+    container_name: flaresolverr
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    restart: always
+
+  redis:
+    container_name: ums-redis
+    image: redis:7
+    profiles: ["redis"]
+    command: redis-server --save "" --appendonly no  # logins are short-lived; keep nothing on disk
+    restart: always
+
+volumes:
+  ums-sessions:

@@ -33,3 +33,8 @@ LPU_LIVE_SEARCH_ERROR = HTTPException(
     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
     detail="Something went wrong while searching for the user",
 )
+
+TODAY_TIME_TABLE_GONE = HTTPException(
+    status_code=status.HTTP_410_GONE,
+    detail="UMS removed the page with today's classes; use /timetable/classes.",
+)

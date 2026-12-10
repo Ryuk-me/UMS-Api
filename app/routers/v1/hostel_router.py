@@ -23,7 +23,7 @@ async def hostel_details_with_electric_consumption_route(
     """
     Returns user's details with electricity consumption (if user is a hosteler)
     """
-    res = await get_hosteler_details(user.cookie)
+    res = await services.scrape(user, get_hosteler_details)
     res["cookie"] = user.cookie
     return res
 
@@ -38,7 +38,7 @@ async def hostel_leave_slip_route(
     """
     Returns leave slip base64 that can be converted into image if there is any leave slip available
     """
-    res = await get_hostel_leave_slip(user.cookie)
+    res = await services.scrape(user, get_hostel_leave_slip)
     if res is None:
         res = {}
         res["detail"] = "Leave Slip Not Found"

@@ -3,12 +3,13 @@ from enum import Enum
 from bs4 import BeautifulSoup
 from app.constants import constant
 import aiohttp
+from app import ums_client
 from app.utilities.clean_str_regex import regex_replace_str
 
 
 async def make_request(cookie):
-    async with aiohttp.ClientSession() as session:
-        header = constant.USER_AGENT_ONLY
+    async with ums_client.session() as session:
+        header = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
         header["Cookie"] = cookie
         async with session.post(
             constant.UMS_STUDENT_TIME_TABLE,
@@ -32,7 +33,7 @@ async def make_request(cookie):
                 "__EVENTVALIDATION": __EVENTVALIDATION,
             }
             is_On = True
-            header = constant.USER_AGENT_ONLY
+            header = dict(constant.USER_AGENT_ONLY)  # copy: a Cookie set on the shared dict leaks across users
             header["Cookie"] = cookie
             counter = 1
             while is_On:
@@ -50,7 +51,6 @@ async def make_request(cookie):
                         continue
                     is_On = False
                     soup.decompose()
-                    await session.close()
                     return html
 
 

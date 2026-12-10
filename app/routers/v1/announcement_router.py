@@ -22,6 +22,6 @@ async def get_all_announcements_route(
     """
     Returns recent announcements
     """
-    resp = await get_all_annoucements(user.cookie)
+    resp = await services.scrape(user, get_all_annoucements)
     resp["cookie"] = user.cookie
     return resp

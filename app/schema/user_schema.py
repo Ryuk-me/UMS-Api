@@ -1,10 +1,10 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 from typing import Union
 
 
 class UserLogin(BaseModel):
     reg_no: str
-    password: str
+    password: str = Field(repr=False)
 
     model_config = ConfigDict(
         json_schema_extra={"reg_no": "123456789", "password": "verySecuredPassword"}
@@ -12,23 +12,25 @@ class UserLogin(BaseModel):
 
 
 class Token(BaseModel):
-    cookie: str
+    cookie: str = Field(repr=False)
 
     model_config = ConfigDict(
-        json_schema_extra={"cookie": "ASP.NET_SessionId=some_gibberish_cookies"}
+        json_schema_extra={"cookie": "gAAAAAB...opaque_token_from_login"}
     )
 
 
 class UserRequests(BaseModel):
     reg_no: str
-    password: str
-    cookie: str
+    password: str = Field(repr=False)
+    cookie: str = Field(repr=False)  # the opaque token /login returned, not a UMS cookie
+    # the UMS cookie inside it, set by the dependencies; private attrs never serialise
+    _ums_cookie: Union[str, None] = PrivateAttr(default=None)
 
     model_config = ConfigDict(
         json_schema_extra={
             "reg_no": "123456789",
             "password": "verySecuredPassword",
-            "cookie": "ASP.NET_SessionId=some_gibberish_cookies",
+            "cookie": "gAAAAAB...opaque_token_from_login",
         }
     )
 
@@ -44,4 +46,4 @@ class UserOut(BaseModel):
     phone: Union[str, None]
     agg_attendance: Union[str, None]
     roll_number: Union[str, None]
-    cookie: str
+    cookie: str = Field(repr=False)

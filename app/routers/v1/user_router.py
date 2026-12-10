@@ -3,9 +3,6 @@ from app.Config import settings
 from typing import Annotated
 from fastapi import status
 from app.schema import user_schema
-from app.scrapers.login_ums import (
-    login_using_reg_no_ums_home,
-)
 from app.scrapers.user_message import get_user_messages
 from app.scrapers.user_course_syllabus import get_user_syllabus_with_attendance
 from app.scrapers.know_your_authorities import get_user_heads
@@ -33,10 +30,10 @@ router = APIRouter(
 )
 async def login_user(user: user_schema.UserLogin):
     """
-    Returns ums home authenticated cookie.
+    Returns an opaque session token: send it back as `cookie` on every other route.
     """
-    cookie = await login_using_reg_no_ums_home(user)
-    return {"cookie": cookie}
+    cookie = await services.login_ums(user)
+    return {"cookie": services.client_token(user, cookie)}
 
 
 @router.post("/me", status_code=status.HTTP_200_OK, response_model=user_schema.UserOut)
@@ -48,7 +45,7 @@ async def current_user_details(
     """
     Returns current user details
     """
-    user_details = await services.get_user_details(user)
+    user_details = await services.scrape(user, services.get_user_details)
     user_details["cookie"] = user.cookie
     return user_details
 
@@ -62,7 +59,7 @@ async def get_user_messages_route(
     """
     Returns current user's message.
     """
-    resp = await get_user_messages(user.cookie)
+    resp = await services.scrape(user, get_user_messages)
     resp["cookie"] = user.cookie
     return resp
 
@@ -76,7 +73,7 @@ async def get_user_syllabus_route(
     """
     Returns user's course with syllabus
     """
-    syallabus = await get_user_syllabus_with_attendance(user.cookie)
+    syallabus = await services.scrape(user, get_user_syllabus_with_attendance)
     syallabus["cookie"] = user.cookie
     return syallabus
 
@@ -90,7 +87,7 @@ async def get_user_authorities_route(
     """
     Returns Authority Details.
     """
-    resp = await get_user_heads(user.cookie)
+    resp = await services.scrape(user, get_user_heads)
     resp["cookie"] = user.cookie
     return resp
 
@@ -104,16 +101,14 @@ async def get_user_individual_attendance_route(
     """
     Returns user's attendance details.
     """
-    results = await asyncio.gather(
-        get_attendance_summary(user.cookie),
-        get_attendance_detail(user.cookie),
+
+    # each takes one of the user's UMS call slots; concurrent re-logins collapse into one
+    summary, details = await asyncio.gather(
+        services.scrape(user, get_attendance_summary),
+        services.scrape(user, get_attendance_detail),
     )
-    summary = results[0]
-    details = results[1]
-    for idx in range(len(summary["summary"])):
-        sub_code = summary["summary"][idx]["subject_code"]
-        list_of_attendance = details[sub_code]
-        summary["summary"][idx]["detailed_attendance"] = list_of_attendance
+    for subject in summary["summary"]:
+        subject["detailed_attendance"] = details[subject["subject_code"]]
     summary["cookie"] = user.cookie
     return summary
 
@@ -124,7 +119,7 @@ async def get_user_assignments(
         user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
     ],
 ):
-    res = await get_all_assignments_and_marks(user.cookie)
+    res = await services.scrape(user, get_all_assignments_and_marks)
     res["cookie"] = user.cookie
     return res
 
@@ -135,7 +130,7 @@ async def get_user_exams(
         user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
     ],
 ):
-    res = await get_exams_details(user.cookie)
+    res = await services.scrape(user, get_exams_details)
     res["cookie"] = user.cookie
     return res
 
@@ -146,7 +141,7 @@ async def get_user_pending_assignments_route(
         user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
     ],
 ):
-    res = await get_pending_assignments(user.cookie)
+    res = await services.scrape(user, get_pending_assignments)
     res["cookie"] = user.cookie
     return res
 
@@ -157,7 +152,7 @@ async def get_user_cgpa_term_wise_route(
         user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
     ],
 ):
-    res = await get_cgpa_term_wise(user.cookie)
+    res = await services.scrape(user, get_cgpa_term_wise)
     res["cookie"] = user.cookie
     return res
 
@@ -168,6 +163,6 @@ async def get_user_marks_term_wise_route(
         user_schema.UserRequests, Depends(services.dependency_verify_cookie_ums_home)
     ],
 ):
-    res = await get_marks_term_wise(user.cookie)
+    res = await services.scrape(user, get_marks_term_wise)
     res["cookie"] = user.cookie
     return res

@@ -38,3 +38,5 @@ uvicorn==0.24.0.post1
 watchfiles==0.21.0
 websockets==12.0
 yarl==1.9.3
+cryptography==51.0.1
+redis==8.2.0

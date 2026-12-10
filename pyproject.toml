@@ -1,0 +1,49 @@
+[project]
+name = "ums-api"
+version = "2.0.0"
+description = "Unofficial LPU UMS client: use it as a Python SDK or run it as a web API"
+authors = [{ name = "Neeraj Kumar", email = "neerajkr1210@gmail.com" }]
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.11,<4.0"
+keywords = ["lpu", "ums", "scraper", "sdk", "fastapi"]
+dependencies = [
+    "aiohttp[speedups] (>=3.14.5,<4.0.0)",
+    "beautifulsoup4 (>=4.15.0,<5.0.0)",
+    "lxml (>=6.2.1,<7.0.0)",
+    "pydantic (>=2.14.4,<3.0.0)",
+    "pydantic-settings (>=2.16.4,<3.0.0)",
+    "cryptography (>=51.0.1,<52.0.0)",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi (>=0.166.0,<0.167.0)",
+    "uvicorn[standard] (>=0.56.0,<0.57.0)",
+    "mangum (>=0.22.0,<0.23.0)",
+]
+redis = [
+    "redis (>=8.2.0,<9.0.0)",
+]
+
+[project.scripts]
+ums-api = "ums_api.main:run"
+
+[project.urls]
+Repository = "https://github.com/Ryuk-me/UMS-Api"
+
+[tool.poetry]
+packages = [{ include = "ums_api" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "httpx (>=0.29.0,<0.30.0)"
+]

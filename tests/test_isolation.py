@@ -11,23 +11,23 @@ import time
 
 import pytest
 from aiohttp import web
-from fastapi import HTTPException
 from pydantic import SecretStr
 
-from app import services, session_store, ums_client
-from app.Config import settings
-from app.constants import constant
-from app.schema.user_schema import UserLogin, UserRequests
+from ums_api import UMS, error_status, services, session_store, ums_client
+from ums_api.Config import settings
+from ums_api.constants import constant
+from ums_api.schema.user_schema import UserLogin, UserRequests
 
 TEST_KEY = "test-key-" + "x" * 32
 # opt-in: the Redis tests FLUSH this database, so point it at a throwaway Redis
 REDIS_TEST_URL = os.environ.get("REDIS_TEST_URL")
 
 
-@pytest.fixture(params=["sqlite", "redis"])
+@pytest.fixture(params=["memory", "sqlite", "redis"])
 def store(request, monkeypatch, tmp_path):
     """The login store on each backend, isolated per test."""
-    monkeypatch.setattr(settings, "SESSION_STORE_KEY", SecretStr(TEST_KEY))
+    key = None if request.param == "memory" else SecretStr(TEST_KEY)  # the SDK default
+    monkeypatch.setattr(settings, "SESSION_STORE_KEY", key)
     monkeypatch.setattr(settings, "SESSION_DB_PATH", str(tmp_path / "store.db"))
     if request.param == "redis":
         if not REDIS_TEST_URL:
@@ -134,7 +134,7 @@ def _fake_logins(monkeypatch, passwords):
         calls.append(user.reg_no)
         await asyncio.sleep(0.05)  # let concurrent requests queue up behind the lock
         if passwords[user.reg_no] != user.password:
-            raise HTTPException(status_code=403, detail="bad password")
+            raise error_status.CREDENTIALS_NOT_VALID
         return f"session-of-{user.reg_no}-{len(calls)}"
 
     async def is_valid(cookie):
@@ -187,7 +187,7 @@ def test_wrong_password_never_gets_cached_session(store, monkeypatch):
         assert await session_store.fresh_login("A", "guess") is None
         try:
             await services.login_ums(UserLogin(reg_no="A", password="guess"))
-        except HTTPException:
+        except error_status.CREDENTIALS_NOT_VALID:
             return None
         return "leaked"
 
@@ -238,7 +238,11 @@ def test_store_holds_no_plaintext(store, tmp_path):
             return b"".join([k + (await r.get(k) or b"") async for k in r.scan_iter("ums:*")])
         return b"".join(open(f, "rb").read() for f in glob.glob(str(tmp_path / "store.db*")))
 
+    if store == "memory":
+        pytest.skip("the memory store writes nothing anywhere")
     raw = run(main())
+    if store == "sqlite":  # the db and the -wal/-shm files SQLite makes next to it
+        assert {oct(os.stat(f).st_mode & 0o777) for f in glob.glob(str(tmp_path / "store.db*"))} == {"0o600"}
     assert raw  # something was stored...
     for plain in (secret_cookie, "SECRETSESSIONVALUE", password, reg_no):
         assert plain.encode() not in raw  # ...but none of it readable
@@ -267,7 +271,7 @@ def test_secrets_never_in_repr():
 def _hold_login_lock(env):
     """Runs in a separate process: holds A's login lock briefly, returns when it held it."""
     os.environ.update(env)
-    from app import session_store as store  # imported fresh in this process
+    from ums_api import session_store as store  # imported fresh in this process
 
     async def main():
         async with store.login_lock("A"):
@@ -281,6 +285,8 @@ def _hold_login_lock(env):
 
 
 def test_login_lock_spans_processes(store, tmp_path):
+    if store == "memory":
+        pytest.skip("the memory store is for one process (the SDK)")
     env = {"SESSION_STORE_KEY": TEST_KEY, "SESSION_DB_PATH": str(tmp_path / "store.db")}
     env["REDIS_URL"] = REDIS_TEST_URL if store == "redis" else ""
     with multiprocessing.get_context("spawn").Pool(4) as pool:
@@ -292,7 +298,7 @@ def test_login_lock_spans_processes(store, tmp_path):
 def _hold_call_slot(env):
     """Runs in a separate process: holds one of A's UMS call slots briefly."""
     os.environ.update(env)
-    from app import session_store as store
+    from ums_api import session_store as store
 
     async def main():
         async with store.call_slot("A"):
@@ -306,6 +312,8 @@ def _hold_call_slot(env):
 
 
 def test_call_slots_span_processes(store, tmp_path):
+    if store == "memory":
+        pytest.skip("the memory store is for one process (the SDK)")
     env = {"SESSION_STORE_KEY": TEST_KEY, "SESSION_DB_PATH": str(tmp_path / "store.db")}
     env["REDIS_URL"] = REDIS_TEST_URL if store == "redis" else ""
     with multiprocessing.get_context("spawn").Pool(6) as pool:
@@ -318,7 +326,7 @@ def test_call_slots_span_processes(store, tmp_path):
 def test_process_cannot_dump_core():
     import resource
 
-    from app.main import harden_process
+    from ums_api.main import harden_process
 
     harden_process()
     assert resource.getrlimit(resource.RLIMIT_CORE) == (0, 0)
@@ -344,3 +352,60 @@ def test_placement_route_trusts_only_a_valid_token(store, monkeypatch):
         assert raw._ums_cookie == "portal-new"
 
     run(main())
+
+
+def test_api_requires_a_shared_store(monkeypatch):
+    monkeypatch.setattr(settings, "SESSION_STORE_KEY", None)
+    monkeypatch.setattr(settings, "REDIS_URL", None)
+    monkeypatch.setattr(session_store, "_backend", None)
+    with pytest.raises(RuntimeError, match="SESSION_STORE_KEY"):
+        session_store.init(shared=True)  # several workers can't share a memory store
+
+
+def test_sdk_logs_in_once_and_recovers_a_dropped_session(store, monkeypatch):
+    calls = _fake_logins(monkeypatch, {"A": "pa"})
+    seen = []
+
+    async def scraper(cookie):
+        seen.append(cookie)
+        if len(seen) == 3:  # UMS drops the session once
+            raise TypeError("{'d': None}")
+        return {"cookie_used": cookie}
+
+    async def main():
+        ums = UMS("A", "pa")
+        first = await asyncio.gather(*(ums._ums(scraper) for _ in range(2)))
+        dead = seen[-1]
+        monkeypatch.setattr(services, "check_auth_status_ums_home", lambda c: asyncio.sleep(0, c != dead))
+        after = await ums._ums(scraper)
+        return first, after, dead
+
+    monkeypatch.setattr(services, "RETRY_DELAYS", (0, 0))
+    first, after, dead = run(main())
+    assert calls == ["A", "A"]  # once up front for concurrent calls, once after the drop
+    assert {r["cookie_used"] for r in first} == {dead} and after["cookie_used"] != dead
+    assert "pa" not in repr(UMS("A", "pa"))
+
+
+def test_sdk_import_does_not_need_the_api_extra():
+    import subprocess
+    import sys
+
+    code = "import sys, ums_api; assert 'fastapi' not in sys.modules and 'uvicorn' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_api_turns_errors_into_status_codes():
+    from fastapi.testclient import TestClient
+
+    from ums_api.main import app
+
+    res = TestClient(app).post(settings.BASE_API_V1 + "/timetable/today")
+    assert res.status_code == 410 and "timetable/classes" in res.json()["detail"]
+    caught = []
+    for _ in range(2):
+        try:
+            raise error_status.CREDENTIALS_NOT_VALID
+        except error_status.UMSError as e:
+            caught.append(e)
+    assert caught[0] is not caught[1]  # a fresh instance per raise: no shared tracebacks

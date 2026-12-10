@@ -31,7 +31,7 @@ services:
       - ./.env.docker
     restart: always
     
-    command: uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers=4
+    command: ums-api --host 0.0.0.0 --port ${PORT} --workers 4
     ports:
       - ${PORT}:${PORT}
 

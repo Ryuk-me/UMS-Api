@@ -1,6 +1,6 @@
-from app.main import app
+from ums_api.main import app
 from fastapi.testclient import TestClient
-from app.Config import settings
+from ums_api.Config import settings
 
 client = TestClient(app)
 

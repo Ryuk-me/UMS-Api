@@ -22,53 +22,79 @@
 
 ## Installation
 
+UMS sits behind Cloudflare, so every way of using this needs a
+[FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) instance to log in:
+
 ```sh
+$ docker run -d -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest
+```
 
-# Clone the repo
-$ git clone https://github.com/Ryuk-me/UMS-Api
+It solves the Cloudflare challenge only; your password goes straight to UMS. Point
+`FLARESOLVERR_URL` at it if it isn't on `http://localhost:8191/v1`.
 
-# Go to the repository
-$ cd UMS-Api
+### Use it as a Python SDK
 
-# Install virtualenv
-$ pip install virtualenv
+```sh
+$ pip install "ums-api @ git+https://github.com/Ryuk-me/UMS-Api"
+```
 
-# Create Virtual Env
-$ py -3 -m venv venv
+```python
+import asyncio
+from ums_api import UMS, UMSError, close
 
-# Activate Virtual Env [Windows]
-$ .\venv\Scripts\activate
+async def main():
+    ums = UMS("12345678", "password")
+    try:
+        me = await ums.me()
+        attendance, exams = await asyncio.gather(ums.attendance(), ums.exams())
+    except UMSError as e:  # wrong password, UMS down, nothing found...
+        print(e.status_code, e.detail)
+    finally:
+        await close()  # once, when your app shuts down
 
-# Activate Virtual Env [Linux]
-$ source venv/bin/activate
+asyncio.run(main())
+```
 
-# Install Dependencies
-$ pip install -r requirements.txt
+The client logs in on first use and again whenever UMS drops the session. UMS allows one
+session per account, so it never runs two logins for the same student at once. Calls you
+make concurrently are queued per student. Other methods: `messages`, `syllabus`,
+`authorities`, `assignments`, `pending_assignments`, `cgpa`, `marks`, `timetable`,
+`makeup_classes`, `announcements`, `hostel`, `leave_slip`, `drives`, `placement_home` and
+`placement_drives`. The SDK keeps its login state in memory and writes nothing to disk.
 
-# Setting Up ENV
-> Rename .env.example to .env and fill the required details.
+### Run the web API
 
-# Start server
-$ uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
+```sh
+$ pip install "ums-api[api] @ git+https://github.com/Ryuk-me/UMS-Api"
 
-# To Run Test Case
-$ pytest .\tests\test.py
+# required: encrypts the tokens handed to clients and the login store the workers share
+$ export SESSION_STORE_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
 
-# Access
-$ http://localhost:${PORT}/docs
+$ ums-api --workers 4          # takes every uvicorn option; serves on PORT (8009)
+$ open http://localhost:8009/docs   # with DOCS_ENABLED=true
+```
 
-# Using Docker
-$ docker-compose build
+Workers share logins through a SQLite file (`SESSION_DB_PATH`). For workers on several
+hosts, install the `redis` extra (`ums-api[api,redis]`) and set `REDIS_URL`. All settings
+are in [.env.example](.env.example).
 
-# Setting Up ENV
-> Rename .env.example to .env.docker and fill the required details.
+### Docker
 
-# Start
-$ docker-compose --env-file ./.env.docker up
+```sh
+# Rename .env.example to .env.docker, fill it in, and set SESSION_STORE_KEY
+$ docker compose --env-file ./.env.docker up --build
+# with Redis instead of SQLite: add --profile redis and REDIS_URL=redis://redis:6379/0
+```
 
-# Access
-$ http://localhost:${PORT}/docs
+### Development
 
+```sh
+$ git clone https://github.com/Ryuk-me/UMS-Api && cd UMS-Api
+$ poetry install --all-extras        # core + api + redis extras + dev tools
+$ cp .env.example .env               # fill in REG_NO / PASSWORD for the live tests
+$ poetry run ums-api --reload
+$ poetry run pytest tests/test_isolation.py   # offline
+$ poetry run pytest tests/test.py             # live, against real UMS
 ```
 
 ---

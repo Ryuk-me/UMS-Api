@@ -21,3 +21,6 @@ start.bat
 *.db
 *.db-wal
 *.db-shm
+
+# poetry
+.venv/

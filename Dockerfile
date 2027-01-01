@@ -1,5 +1,5 @@
 # Build stage: Poetry installs the locked dependencies and the app into /srv/.venv.
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV POETRY_VIRTUALENVS_IN_PROJECT=true \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
@@ -12,7 +12,7 @@ COPY ums_api ./ums_api
 RUN poetry install --only main --extras "api redis" --no-interaction
 
 # Runtime stage: only the environment and the code; Poetry (~50 MB) stays behind.
-FROM python:3.13-slim
+FROM python:3.15-slim
 ENV TZ=Asia/Kolkata \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
